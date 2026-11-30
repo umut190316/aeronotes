@@ -667,7 +667,7 @@
     about() {
       if (SITE.avatar) { $("#aboutAvatar").outerHTML = authorAvatar("about-avatar"); const a = $(".about-avatar"); if (a) { a.dataset.zoom = ""; a.title = "Tap to enlarge"; } }
       else $("#aboutAvatar").textContent = initials(SITE.author);
-      if (SITE.linkedin) $(".about-links").insertAdjacentHTML("beforeend", `<a class="btn btn-li" href="${esc(SITE.linkedin)}" target="_blank" rel="noopener">Follow on LinkedIn</a>`);
+      if (SITE.linkedin && !$(".about-links .btn-li")) $(".about-links").insertAdjacentHTML("beforeend", `<a class="btn btn-li" href="${esc(SITE.linkedin)}" target="_blank" rel="noopener">Follow on LinkedIn</a>`);
       $("#statPosts").textContent = POSTS.length;
       const TOPIC_INFO = {
         Aviation: "how aircraft fly and how they are getting more efficient",

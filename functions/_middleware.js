@@ -14,7 +14,7 @@
 import {
   SITE_NAME, SITE_TAGLINE, SITE_DESC, AUTHOR, AUTHOR_URL, DEFAULT_OG,
   esc, loadPosts, siteOrigin, postPath, absUrl, ogImageOf, plainText, headTags, articleListHTML,
-  setText, setAttr, appendHead, setHTML
+  setText, setAttr, appendHead, setHTML, contentHTML, loadCategories
 } from "../lib/seo.js";
 
 const HTML_HEADERS = { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, must-revalidate" };
@@ -81,7 +81,7 @@ ${p.updated ? `<meta property="article:modified_time" content="${esc(isoDate(p.u
 <p>By ${esc(AUTHOR)} · <time datetime="${esc(isoDate(p.date) || "")}">${esc(p.date || "")}</time>${p.readTime ? ` · ${esc(p.readTime)} min read` : ""}</p>
 <img src="${esc(p.cover || "")}" alt="${esc(p.title)}">
 <p><strong>${esc(p.excerpt || "")}</strong></p>
-${text.split(/\n\s*\n/).map((para) => `<p>${esc(para.trim())}</p>`).join("\n")}
+<div class="prose">${contentHTML(p)}</div>
 </article>`;
 
   return new Response(
@@ -105,6 +105,13 @@ async function listingPage(context, path, opts) {
     .on("head", appendHead(headTags({ title: opts.title, description: opts.description, url: origin + path, image: absUrl(origin, DEFAULT_OG),
       extra: opts.ld ? `<script type="application/ld+json">${JSON.stringify(opts.ld(origin)).replace(/</g, "\\u003c")}</script>` : "" })));
   if (opts.list) rw = rw.on(opts.list, setHTML(articleListHTML(posts, opts.limit || 0)));
+  // Home sidebar: categories and the LinkedIn follow button are in the HTML itself (the script later adds icons)
+  if (opts.sidebar) {
+    const cats = await loadCategories(env, request);
+    const count = (c) => posts.filter((p) => p.category === c).length;
+    rw = rw.on("#categories", setHTML(cats.map((c) => `<li><a href="/articles?category=${encodeURIComponent(c)}"><span>${esc(c)}</span><span class="count">${count(c) || ""}</span></a></li>`).join("")))
+      .on("#follow", setHTML(`<div class="follow-box"><p>Get notified when a new article is out.</p><a class="btn btn-li" href="${esc(AUTHOR_URL)}" target="_blank" rel="noopener">Follow on LinkedIn</a></div>`));
+  }
   const out = rw.transform(res);
   const headers = new Headers(out.headers);
   headers.set("cache-control", HTML_HEADERS["cache-control"]);
@@ -257,7 +264,7 @@ async function route(context) {
     if (path === "/llms-full.txt") return await llmsTxt(context, true);
 
     if (path === "/" || path === "/index.html" || path === "/index")
-      return await listingPage(context, "/", { title: SITE_NAME + " · " + SITE_TAGLINE, description: SITE_DESC, list: "#latest", limit: 6, ld: siteLd });
+      return await listingPage(context, "/", { title: SITE_NAME + " · " + SITE_TAGLINE, description: SITE_DESC, list: "#latest", limit: 6, ld: siteLd, sidebar: true });
     if (path === "/articles" || path === "/articles.html")
       return await listingPage(context, "/articles", { title: "All Articles · " + SITE_NAME, description: "Every AeroNotes article on aviation, space, engines, history and aerospace technology.", list: "#grid" });
     if (path === "/quiz" || path === "/quiz.html")
